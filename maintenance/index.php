@@ -551,7 +551,7 @@ if (isset($_POST['action'])) {
 
         // Prize Image Optimization
         if ($action === 'optimize_prizes') {
-            $sourceDir = __DIR__ . '/../data/interne/';
+            $sourceDir = __DIR__ . '/../assets/interne/';
             $localOnlyDir = __DIR__ . '/../_LOCAL_ONLY/original_photos/prizes/';
 
             if (!is_dir($localOnlyDir))
@@ -587,7 +587,7 @@ if (isset($_POST['action'])) {
             if ($done > 0) {
                 $messages[] = ['type' => 'success', 'text' => "$done photos déplacées vers _LOCAL_ONLY. Veuillez maintenant relancer le script de compression Python pour générer les versions légères avec les nouveaux noms."];
             } else {
-                $messages[] = ['type' => 'orange', 'text' => "Aucune photo trouvée dans data/interne/. Peut-être ont-elles déjà été déplacées ?"];
+                $messages[] = ['type' => 'orange', 'text' => "Aucune photo trouvée dans assets/interne/. Peut-être ont-elles déjà été déplacées ?"];
             }
         }
 

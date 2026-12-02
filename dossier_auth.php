@@ -12,7 +12,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email_requested = $email;
 
     // Check if participant exists
-    $stmt = $pdo->prepare("SELECT firstname, validation_token FROM participants WHERE email = ? AND is_verified = 1 LIMIT 1");
+    $stmt = $pdo->prepare("SELECT firstname, validation_token FROM participants WHERE email = ? AND is_verified = 1
+                           ORDER BY (validation_status = 'merged') ASC, id ASC LIMIT 1"); // dossier fusionné en dernier recours
     $stmt->execute([$email]);
     $participant = $stmt->fetch(PDO::FETCH_ASSOC);
 

@@ -4,6 +4,7 @@ require_once __DIR__ . '/../core/auth.php';
 require_jury();
 require_once __DIR__ . '/../includes/analytics.php';
 require_once __DIR__ . '/../core/db.php';
+require_once __DIR__ . '/rotate_helpers.php';
 
 // --- Logic ---
 
@@ -136,15 +137,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_vote'])) {
                     $btnClass = $isComplete ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-[#0A2240] hover:bg-[#1E3A5F]';
                     $btnText = $isComplete ? 'Vote validé' : 'Note incomplète';
                     $btnIcon = $isComplete ? 'fas fa-check-circle' : 'far fa-circle';
-                    $thumbSrc = '../photos/thumbs/' . $p['filename_thumb'];
-                    $largeSrc = !empty($p['filename_4k']) ? '../photos/display_4k/' . $p['filename_4k'] : '../photos/originals/' . $p['filename_original'];
+                    $thumbSrc = jury_photo_url('thumbs', $p['filename_thumb'], false);
+                    // Les originaux sont inaccessibles en direct (.htaccess) : repli sur la miniature si la version 4K manque
+                    $largeSrc = jury_photo_url('display_4k', $p['filename_4k'] ?? '') ?: $thumbSrc;
                     ?>
                     <div class="bg-white rounded-lg shadow-lg overflow-hidden border border-gray-100 flex flex-col h-full">
 
                         <!-- Image Area -->
                         <div class="relative group cursor-pointer h-64 bg-gray-200"
-                             onclick="openModal('<?= $largeSrc ?>', '<?= htmlspecialchars($p['title']) ?>')">
-                            <img src="<?= $thumbSrc ?>" class="w-full h-full object-cover">
+                             data-photo-large="<?= (int) $pid ?>"
+                             data-large="<?= htmlspecialchars($largeSrc, ENT_QUOTES) ?>"
+                             data-title="<?= htmlspecialchars(html_entity_decode((string) ($p['title'] ?? ''), ENT_QUOTES, 'UTF-8'), ENT_QUOTES) ?>"
+                             onclick="openModal(this.dataset.large, this.dataset.title)">
+                            <img src="<?= htmlspecialchars($thumbSrc, ENT_QUOTES) ?>" data-photo-thumb="<?= (int) $pid ?>" class="w-full h-full object-cover">
+                            <?php jury_rotate_buttons((int) $pid, 'absolute top-2 right-2 z-10'); ?>
                             <div
                                 class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-20 transition flex items-center justify-center">
                                 <i
@@ -231,6 +237,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ajax_vote'])) {
             class="absolute bottom-6 left-0 right-0 text-center text-white text-lg font-bold drop-shadow-md"></div>
     </div>
 
+    <?php jury_rotate_script(); ?>
     <script>
         window.CSRF_TOKEN = "<?= htmlspecialchars(csrf_token(), ENT_QUOTES) ?>";
         function openModal(src, title) {

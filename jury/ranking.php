@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../core/auth.php';
 require_jury();
 require_once __DIR__ . '/../core/db.php';
+require_once __DIR__ . '/rotate_helpers.php';
 
 // --- Logic ---
 
@@ -77,8 +78,10 @@ try {
         <form id="rankingForm" action="vote_r.php" method="POST">
             <ul id="rankingList" class="space-y-4">
                 <?php foreach ($shortlist as $index => $photo):
-                    $thumbSrc = '../photos/thumbs/' . $photo['filename_thumb'];
-                    $largeSrc = !empty($photo['filename_4k']) ? '../photos/display_4k/' . $photo['filename_4k'] : '../photos/originals/' . $photo['filename_original'];
+                    // ?v=filemtime : affiche la version pivotée malgré le cache du service worker
+                    $thumbSrc = jury_photo_url('thumbs', $photo['filename_thumb'], false);
+                    // Les originaux sont inaccessibles en direct (.htaccess) : repli sur la miniature si la version 4K manque
+                    $largeSrc = jury_photo_url('display_4k', $photo['filename_4k'] ?? '') ?: $thumbSrc;
                     ?>
                     <li class="bg-white p-4 rounded shadow flex items-center space-x-4 cursor-grab active:cursor-grabbing border border-gray-100 transition hover:shadow-md"
                         data-id="<?= $photo['id'] ?>">
@@ -91,7 +94,7 @@ try {
 
                         <!-- Thumbnail with Click to Expand -->
                         <div class="relative group cursor-pointer"
-                            onclick="openModal('<?= $largeSrc ?>', '<?= htmlspecialchars($photo['title']) ?>')">
+                            onclick="openModal(<?= htmlspecialchars(json_encode($largeSrc), ENT_QUOTES) ?>, <?= htmlspecialchars(json_encode(html_entity_decode((string) ($photo['title'] ?? ''), ENT_QUOTES, 'UTF-8')), ENT_QUOTES) ?>)">
                             <img src="<?= $thumbSrc ?>" loading="lazy" class="h-24 w-24 object-cover rounded border border-gray-200">
                             <div
                                 class="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-20 transition flex items-center justify-center rounded">

@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../core/auth.php';
 require_admin();
 require_once __DIR__ . '/../core/db.php';
+require_once __DIR__ . '/../core/backup.php';
 
 session_write_close();
 
@@ -26,11 +27,16 @@ function checkpointWal(PDO $pdo): void
 // Fallback: Direct Database Download
 if (isset($_GET['download_db']) && $_GET['download_db'] === '1') {
     if (file_exists($dbFile)) {
-        checkpointWal($pdo);
+        // Instantané cohérent, conservé aussi sur le serveur (data/backups/)
+        $toSend = db_snapshot($pdo, 'telechargement');
+        if (!$toSend) {
+            checkpointWal($pdo);
+            $toSend = $dbFile;
+        }
         header('Content-Type: application/x-sqlite3');
         header('Content-Disposition: attachment; filename="concours_backup_' . date('Y-m-d_Hi') . '.db"');
-        header('Content-Length: ' . filesize($dbFile));
-        readfile($dbFile);
+        header('Content-Length: ' . filesize($toSend));
+        readfile($toSend);
         exit;
     } else {
         die("Fichier de base de données introuvable.");
@@ -86,6 +92,9 @@ if (!class_exists('ZipArchive')) {
 }
 
 // Create ZIP
+@set_time_limit(0);
+@ini_set('memory_limit', '512M');
+
 $zip = new ZipArchive();
 $zipName = "Sauvegarde_CFBR_Concours_" . date('Y-m-d_Hi') . ".zip";
 $tempZipPath = sys_get_temp_dir() . '/' . $zipName;
@@ -94,34 +103,54 @@ if ($zip->open($tempZipPath, ZipArchive::CREATE) !== TRUE) {
     die("Impossible de créer le fichier ZIP.");
 }
 
-// 1. Add Database
-if (file_exists($dbFile)) {
+/**
+ * Ajoute récursivement un dossier à l'archive (images stockées sans
+ * recompression pour aller plus vite). Ignore les .htaccess et fichiers temporaires.
+ */
+function addDirToZip(ZipArchive $zip, string $dir, string $zipPrefix): int
+{
+    if (!is_dir($dir)) {
+        return 0;
+    }
+    $count = 0;
+    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS));
+    foreach ($it as $file) {
+        if (!$file->isFile()) {
+            continue;
+        }
+        $name = $file->getFilename();
+        if ($name === '.htaccess' || strpos($name, '.tmp-') !== false) {
+            continue;
+        }
+        $relative = str_replace('\\', '/', substr($file->getPathname(), strlen(rtrim($dir, '/\\')) + 1));
+        $entry = $zipPrefix . '/' . $relative;
+        $zip->addFile($file->getPathname(), $entry);
+        if (preg_match('/\.(jpe?g|png|gif|webp|tiff?|pdf|zip)$/i', $name) && method_exists($zip, 'setCompressionName')) {
+            $zip->setCompressionName($entry, ZipArchive::CM_STORE);
+        }
+        $count++;
+    }
+    return $count;
+}
+
+// 1. Base de données : instantané cohérent (conservé aussi sur le serveur dans data/backups/)
+$snapshot = db_snapshot($pdo, 'sauvegarde_zip');
+if ($snapshot) {
+    $zip->addFile($snapshot, 'database/concours.db');
+} elseif (file_exists($dbFile)) {
     checkpointWal($pdo);
     $zip->addFile($dbFile, 'database/concours.db');
 }
 
-// 2. Add PDFs
-if (is_dir($pdfDir)) {
-    $files = scandir($pdfDir);
-    foreach ($files as $file) {
-        if ($file !== '.' && $file !== '..' && pathinfo($file, PATHINFO_EXTENSION) === 'pdf') {
-            $zip->addFile($pdfDir . $file, 'pdfs/' . $file);
-        }
-    }
-}
-
-// 3. Add Photos (Originals)
-if (is_dir($photoDir)) {
-    $files = scandir($photoDir);
-    foreach ($files as $file) {
-        if ($file !== '.' && $file !== '..') {
-            $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
-            if (in_array($ext, ['jpg', 'jpeg', 'png', 'tiff', 'tif'])) {
-                $zip->addFile($photoDir . $file, 'photos/' . $file);
-            }
-        }
-    }
-}
+// 2. Dossiers des candidats : PDF de participation, originaux, versions d'affichage,
+//    copies conservées avant rotation, confirmations
+$root = __DIR__ . '/..';
+addDirToZip($zip, $root . '/uploads', 'uploads');
+addDirToZip($zip, $root . '/photos/originals', 'photos/originals');
+addDirToZip($zip, $root . '/photos/display_4k', 'photos/display_4k');
+addDirToZip($zip, $root . '/photos/thumbs', 'photos/thumbs');
+addDirToZip($zip, $root . '/photos/rotation_backup', 'photos/rotation_backup');
+addDirToZip($zip, $root . '/data/confirmations', 'data/confirmations');
 
 $zip->close();
 

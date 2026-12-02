@@ -132,8 +132,20 @@
                         <div>
                             <label class="block text-gray-700 font-bold mb-2">Adresse Postale (Requise pour les droits
                                 d'auteur) <span class="text-red-500">*</span></label>
-                            <input type="text" name="address" required placeholder="Votre adresse complète"
+                            <input type="text" name="address" required placeholder="N° et nom de rue (complément éventuel)"
+                                autocomplete="street-address"
                                 class="w-full border border-gray-300 px-4 py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0A2240] transition">
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-3">
+                                <input type="text" name="postal_code" required placeholder="Code postal" maxlength="12"
+                                    autocomplete="postal-code"
+                                    class="w-full border border-gray-300 px-4 py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0A2240] transition">
+                                <input type="text" name="city" required placeholder="Ville"
+                                    autocomplete="address-level2"
+                                    class="w-full border border-gray-300 px-4 py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0A2240] transition">
+                                <input type="text" name="country" placeholder="Pays" value="France"
+                                    autocomplete="country-name"
+                                    class="w-full border border-gray-300 px-4 py-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0A2240] transition">
+                            </div>
                         </div>
 
                         <!-- Email / Réseaux -->
@@ -476,6 +488,21 @@
             renderPhotos();
         }
 
+        // Rotation choisie par le candidat (degrés, sens horaire), mémorisée par nom de fichier
+        const photoRotations = {};
+        const previewUrls = {};
+        window.rotatePreview = function (index, delta) {
+            const file = dt.files[index];
+            if (!file) return;
+            const current = photoRotations[file.name] || 0;
+            const next = (current + delta + 360) % 360;
+            photoRotations[file.name] = next;
+            const img = document.getElementById(`preview-${index}`);
+            if (img) img.style.transform = `rotate(${next}deg)`;
+            const input = document.getElementById(`rotation-${index}`);
+            if (input) input.value = next;
+        }
+
         // 4. Render Photos Function
         function renderPhotos() {
             // First, collect current values from inputs to avoid losing them
@@ -501,6 +528,7 @@
                 for (let i = 0; i < files.length; i++) {
                     const file = files[i];
                     const saved = savedValues[file.name] || { title: '', location: '', desc: '' };
+                    if (!previewUrls[file.name]) previewUrls[file.name] = URL.createObjectURL(file);
                     const div = document.createElement('div');
                     div.className = "bg-white p-4 rounded shadow border border-gray-200 animate-fade-in-down";
                     div.setAttribute('data-filename', file.name);
@@ -511,7 +539,23 @@
                                 <div id="dim-warning-${i}" class="hidden absolute -top-2 -right-2 bg-amber-500 text-white w-6 h-6 rounded-full flex items-center justify-center shadow-lg animate-bounce" title="Basse résolution (< 3000px)">
                                     <i class="fas fa-exclamation-triangle text-[10px]"></i>
                                 </div>
-                                <i class="fas fa-image text-4xl text-gray-300 mb-2 block"></i>
+                                <div class="w-28 h-28 mx-auto mb-2 flex items-center justify-center overflow-hidden bg-white rounded border border-gray-200">
+                                    <img id="preview-${i}" src="${previewUrls[file.name]}" alt="Aperçu"
+                                        class="max-w-full max-h-full object-contain transition-transform duration-200"
+                                        style="transform: rotate(${photoRotations[file.name] || 0}deg)">
+                                </div>
+                                <input type="hidden" name="rotations[]" id="rotation-${i}" value="${photoRotations[file.name] || 0}">
+                                <div class="flex justify-center gap-2 mb-2">
+                                    <button type="button" onclick="rotatePreview(${i}, -90)" title="Pivoter de 90° vers la gauche"
+                                        class="w-8 h-8 rounded-full bg-white border border-gray-300 text-[#0A2240] hover:bg-[#FF9900] hover:text-white transition">
+                                        <i class="fas fa-undo text-xs"></i>
+                                    </button>
+                                    <button type="button" onclick="rotatePreview(${i}, 90)" title="Pivoter de 90° vers la droite"
+                                        class="w-8 h-8 rounded-full bg-white border border-gray-300 text-[#0A2240] hover:bg-[#FF9900] hover:text-white transition">
+                                        <i class="fas fa-redo text-xs"></i>
+                                    </button>
+                                </div>
+                                <p class="text-[10px] text-gray-500 mb-1">Photo mal orientée ? Utilisez les flèches.</p>
                                 <span class="text-xs text-gray-600 break-all line-clamp-2" title="${file.name}">${file.name}</span>
                                 <span class="text-xs text-gray-400 block">${(file.size / 1024 / 1024).toFixed(2)} Mo</span>
                                 <div id="dim-info-${i}" class="text-[9px] text-gray-500 mt-1">Analyse...</div>
