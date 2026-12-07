@@ -15,7 +15,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['maintenance_password'
     // Anti force brute : 5 essais / 15 min par IP (base ouverte ici car la connexion
     // « robuste » de la maintenance n'est établie qu'après l'authentification).
     require_once __DIR__ . '/../core/ratelimit.php';
-    $rlDb = __DIR__ . '/../data/concours.db';
+    require_once __DIR__ . '/../core/paths.php';
+    $rlDb = db_file();
     $limited = false;
     if (is_file($rlDb)) {
         try {
@@ -66,7 +67,8 @@ function checkCSRF()
 }
 
 // 2. Load DB Connection (Robust way for maintenance)
-$dbPath = __DIR__ . '/../data/concours.db';
+require_once __DIR__ . '/../core/paths.php';
+$dbPath = db_file();
 $dbStatus = "Non connecté";
 $pdo = null;
 
@@ -646,7 +648,7 @@ if (isset($_POST['action'])) {
                 'core/process_upload.php' => $root . '/core/process_upload.php',
                 'includes/analytics.php' => $root . '/includes/analytics.php',
                 'includes/pwa_loader.php' => $root . '/includes/pwa_loader.php',
-                'data/concours.db' => $root . '/data/concours.db',
+                'data/concours.db' => db_file(),
                 'assets/logo_cfbr_100_ans.png' => $root . '/assets/logo_cfbr_100_ans.png',
                 'fpdf/fpdf.php' => $root . '/fpdf/fpdf.php'
             ];
