@@ -1,8 +1,9 @@
 name: Deploy via FTPS
+
+# Déploiement MANUEL uniquement (onglet Actions > Deploy via FTPS > Run workflow) :
+# un simple push sur master ne modifie plus le site en ligne.
 on:
-  push:
-    branches:
-      - master
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,7 +24,9 @@ jobs:
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
           protocol: ftps          # chiffre identifiants et fichiers (FTP simple = clair sur le réseau)
-          server-dir: ./www/      # Remplacer par /public_html/ si nécessaire selon l'hébergeur
+          # Dossier servi par concours-photo.barrages-cfbr.eu (et houss.in/Cfbr)
+          server-dir: /sites/houss.in/htdocs/Cfbr/
+          # Jamais envoyés : fichiers de travail, journaux et fichiers propres au serveur
           exclude: |
             **/.git*
             **/.git*/**
@@ -32,4 +35,8 @@ jobs:
             _LOCAL_ONLY/**
             **/*.md
             **/*.example.php
+            jury/data/**
+            data/.htaccess
             data/*.db*
+            admin/export_social.php
+            **/*.zip

@@ -3,7 +3,9 @@
 require_once __DIR__ . '/../core/auth.php'; // démarre la session + csrf_*()
 require_jury();
 
+require_once __DIR__ . '/../core/auth.php'; // csrf_token() pour la rotation des photos
 require_once __DIR__ . '/../core/db.php';
+require_once __DIR__ . '/rotate_helpers.php';
 
 // Category Mapping
 $categoryMap = [
@@ -319,9 +321,9 @@ try {
                             </h4>
                             <div class="space-y-4">
                                 <?php foreach ($candidate['photos'] as $p):
-                                    $link4k = !empty($p['filename_4k']) ? '../photos/display_4k/' . $p['filename_4k'] : '#';
-                                    if ($link4k === '#')
-                                        $link4k = '../photos/originals/' . $p['filename_original'];
+                                    $thumbSrc = jury_photo_url('thumbs', $p['filename_thumb'], false);
+                                    // Les originaux sont inaccessibles en direct (.htaccess) : repli sur la miniature si la version 4K manque
+                                    $link4k = jury_photo_url('display_4k', $p['filename_4k'] ?? '') ?: $thumbSrc;
 
                                     // Quality Check
                                     $q = analyzePhotoQuality($p);
@@ -342,14 +344,19 @@ try {
                                     ?>
                                     <div class="bg-white p-3 rounded shadow-sm border border-gray-100">
                                         <div class="flex items-start space-x-3">
-                                            <div class="flex-shrink-0 cursor-pointer group relative"
-                                                onclick="window.open('<?= $link4k ?>', '_blank')">
-                                                <img src="../photos/thumbs/<?= $p['filename_thumb'] ?>"
-                                                    class="w-24 h-24 object-cover rounded border border-gray-200 group-hover:opacity-80 transition">
-                                                <div
-                                                    class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 pointer-events-none">
-                                                    <i class="fas fa-search-plus text-white drop-shadow-md"></i>
+                                            <div class="flex-shrink-0">
+                                                <div class="cursor-pointer group relative"
+                                                    data-photo-large="<?= (int) $p['id'] ?>"
+                                                    data-large="<?= htmlspecialchars($link4k, ENT_QUOTES) ?>"
+                                                    onclick="window.open(this.dataset.large, '_blank')">
+                                                    <img src="<?= htmlspecialchars($thumbSrc, ENT_QUOTES) ?>" data-photo-thumb="<?= (int) $p['id'] ?>"
+                                                        class="w-24 h-24 object-cover rounded border border-gray-200 group-hover:opacity-80 transition">
+                                                    <div
+                                                        class="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 pointer-events-none">
+                                                        <i class="fas fa-search-plus text-white drop-shadow-md"></i>
+                                                    </div>
                                                 </div>
+                                                <?php jury_rotate_buttons((int) $p['id'], 'justify-center mt-1'); ?>
                                             </div>
                                             <div class="flex-grow min-w-0">
                                                 <div class="text-sm font-bold text-[#0A2240] truncate"
@@ -469,6 +476,8 @@ try {
 
         <?php endif; ?>
     </div>
+    <script>window.CSRF_TOKEN = <?= json_encode(csrf_token()) ?>;</script>
+    <?php jury_rotate_script(); ?>
 </body>
 
 </html>

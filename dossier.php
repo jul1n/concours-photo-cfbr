@@ -19,6 +19,28 @@ if (!$p) {
     die("Lien invalide ou expiré.");
 }
 
+// Envoi fusionné par l'organisation dans un autre dossier (admin/merge.php) :
+// afficher le dossier principal, qui contient désormais toutes les photos.
+for ($hop = 0; $hop < 5 && ($p['validation_status'] ?? '') === 'merged'; $hop++) {
+    try {
+        $stmtM = $pdo->prepare("SELECT target_id FROM merge_log WHERE source_id = ? AND undone_at IS NULL ORDER BY id DESC LIMIT 1");
+        $stmtM->execute([$p['id']]);
+        $targetId = $stmtM->fetchColumn();
+    } catch (Exception $e) {
+        $targetId = false;
+    }
+    if (!$targetId) {
+        break;
+    }
+    $stmtT = $pdo->prepare("SELECT * FROM participants WHERE id = ?");
+    $stmtT->execute([$targetId]);
+    $target = $stmtT->fetch(PDO::FETCH_ASSOC);
+    if (!$target) {
+        break;
+    }
+    $p = $target;
+}
+
 $pid = $p['id'];
 
 // Fetch Photos

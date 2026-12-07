@@ -332,10 +332,10 @@ if (is_dir($slideDir)) {
                         class="group relative bg-[#051120] rounded-xl overflow-hidden shadow-2xl transform hover:-translate-y-2 transition-all duration-300">
                         <div class="aspect-w-4 aspect-h-3 overflow-hidden relative">
                             <!-- Added relative for positioning -->
-                            <img src="data/interne/prix-01-photo.jpg" alt="Emergence"
+                            <img src="assets/interne/prix-01-photo.jpg" alt="Emergence"
                                 class="object-cover w-full h-full transform group-hover:scale-110 transition-transform duration-700">
                             <!-- Overlay Image -->
-                            <img src="data/interne/prix-01-overlay.jpg" alt="1er Prix"
+                            <img src="assets/interne/prix-01-overlay.jpg" alt="1er Prix"
                                 class="prize-overlay delay-0 transform group-hover:scale-110 transition-transform duration-700">
                         </div>
                         <div class="p-6">
@@ -360,10 +360,10 @@ if (is_dir($slideDir)) {
                     <div
                         class="group relative bg-[#051120] rounded-xl overflow-hidden shadow-2xl transform hover:-translate-y-2 transition-all duration-300">
                         <div class="aspect-w-4 aspect-h-3 overflow-hidden relative">
-                            <img src="data/interne/prix-02-photo.jpg" alt="Balcun de Campam"
+                            <img src="assets/interne/prix-02-photo.jpg" alt="Balcun de Campam"
                                 class="object-cover w-full h-full transform group-hover:scale-110 transition-transform duration-700">
                             <!-- Overlay Image -->
-                            <img src="data/interne/prix-02-overlay.jpg" alt="2ème Prix"
+                            <img src="assets/interne/prix-02-overlay.jpg" alt="2ème Prix"
                                 class="prize-overlay delay-6 transform group-hover:scale-110 transition-transform duration-700">
                         </div>
                         <div class="p-6">
@@ -388,10 +388,10 @@ if (is_dir($slideDir)) {
                     <div
                         class="group relative bg-[#051120] rounded-xl overflow-hidden shadow-2xl transform hover:-translate-y-2 transition-all duration-300">
                         <div class="aspect-w-4 aspect-h-3 overflow-hidden relative">
-                            <img src="data/interne/prix-03-photo.jpg" alt="Le barrage du Mont-Cenis"
+                            <img src="assets/interne/prix-03-photo.jpg" alt="Le barrage du Mont-Cenis"
                                 class="object-cover w-full h-full transform group-hover:scale-110 transition-transform duration-700">
                             <!-- Overlay Image -->
-                            <img src="data/interne/prix-03-overlay.jpg" alt="3ème Prix"
+                            <img src="assets/interne/prix-03-overlay.jpg" alt="3ème Prix"
                                 class="prize-overlay delay-12 transform group-hover:scale-110 transition-transform duration-700">
                         </div>
                         <div class="p-6">

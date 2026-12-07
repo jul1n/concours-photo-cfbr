@@ -65,7 +65,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (rate_limit_exceeded($pdo, [['upload_mail', $email, 3, 86400]])) {
         rate_limit_block('Trop de dépôts avec cette adresse e-mail. Merci de réessayer demain.', 86400);
     }
-    $address = htmlspecialchars($_POST['address'] ?? ''); // Added capture
+    // Adresse : rue + code postal + ville (+ pays) regroupés dans la colonne address existante
+    $street = trim((string) ($_POST['address'] ?? ''));
+    $postalCode = trim((string) ($_POST['postal_code'] ?? ''));
+    $city = trim((string) ($_POST['city'] ?? ''));
+    $country = trim((string) ($_POST['country'] ?? ''));
+    if (isset($_POST['postal_code']) && ($postalCode === '' || $city === '')) {
+        die("Erreur : Le code postal et la ville sont obligatoires.");
+    }
+    $addressParts = array_filter([$street, trim($postalCode . ' ' . $city), $country], 'strlen');
+    $address = htmlspecialchars(implode(', ', $addressParts));
     $signature = isset($_POST['signature']) ? 1 : 0;
 
     // Social Media Handles
@@ -130,6 +139,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $titles = $_POST['titles'] ?? [];
     $locations = $_POST['locations'] ?? [];
     $descriptions = $_POST['descriptions'] ?? [];
+    $rotations = $_POST['rotations'] ?? [];
 
     $uploadedCount = 0;
 
@@ -144,6 +154,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $title = htmlspecialchars($titles[$i] ?? 'Sans titre');
             $location = htmlspecialchars($locations[$i] ?? '');
             $description = htmlspecialchars($descriptions[$i] ?? '');
+            // Rotation choisie par le candidat dans le formulaire (degrés, sens horaire)
+            $userRotation = (int) ($rotations[$i] ?? 0);
+            $userRotation = in_array($userRotation, [0, 90, 180, 270], true) ? $userRotation : 0;
 
             // Validation Taille (Backend)
             if ($fileSize > 25 * 1024 * 1024) {
@@ -197,8 +210,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (move_uploaded_file($tmpName, $uploadDirOriginal . $fileOriginal)) {
 
                 // Traitement 4K + Thumb avec GD
-                processImage($uploadDirOriginal . $fileOriginal, $uploadDir4k . $file4k, 3840, 85);
-                processImage($uploadDirOriginal . $fileOriginal, $uploadDirThumb . $fileThumb, 400, 70);
+                processImage($uploadDirOriginal . $fileOriginal, $uploadDir4k . $file4k, 3840, 85, $userRotation);
+                processImage($uploadDirOriginal . $fileOriginal, $uploadDirThumb . $fileThumb, 400, 70, $userRotation);
 
                 // DB Store
                 $fileHash = md5_file($uploadDirOriginal . $fileOriginal);
@@ -342,7 +355,58 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <?php
 }
 
-function processImage($source, $dest, $maxSize, $quality)
+/**
+ * Orientation EXIF d'un JPEG (1 = normale). Les téléphones enregistrent souvent
+ * la photo « couchée » avec ce drapeau, que GD ignore.
+ */
+function exifOrientation(string $source): int
+{
+    if (!function_exists('exif_read_data')) {
+        return 1;
+    }
+    $info = @getimagesize($source);
+    if (!$info || $info[2] !== IMAGETYPE_JPEG) {
+        return 1;
+    }
+    $exif = @exif_read_data($source);
+    $o = isset($exif['Orientation']) ? (int) $exif['Orientation'] : 1;
+    return ($o >= 1 && $o <= 8) ? $o : 1;
+}
+
+/**
+ * Redresse une image GD : d'abord selon l'EXIF, puis de $userRotation degrés
+ * dans le sens horaire (rotation choisie par le candidat avant l'envoi).
+ */
+function orientImage($img, int $exifOrientation, int $userRotation)
+{
+    // imagerotate() tourne dans le sens anti-horaire pour un angle positif.
+    // Ordre : rotation EXIF, puis miroir EXIF éventuel, puis rotation du candidat.
+    $exifCcw = [3 => 180, 5 => 270, 6 => 270, 7 => 90, 8 => 90][$exifOrientation] ?? 0;
+    $img = rotateGd($img, $exifCcw);
+    if (function_exists('imageflip')) {
+        if (in_array($exifOrientation, [2, 5, 7], true)) {
+            imageflip($img, IMG_FLIP_HORIZONTAL);
+        } elseif ($exifOrientation === 4) {
+            imageflip($img, IMG_FLIP_VERTICAL);
+        }
+    }
+    return rotateGd($img, (360 - ($userRotation % 360)) % 360);
+}
+
+function rotateGd($img, int $ccw)
+{
+    if ($ccw % 360 === 0) {
+        return $img;
+    }
+    $rotated = imagerotate($img, $ccw, 0);
+    if (!$rotated) {
+        return $img;
+    }
+    imagedestroy($img);
+    return $rotated;
+}
+
+function processImage($source, $dest, $maxSize, $quality, int $userRotation = 0)
 {
     list($width, $height, $type) = getimagesize($source);
 
@@ -367,6 +431,8 @@ function processImage($source, $dest, $maxSize, $quality)
     $dst = imagecreatetruecolor($newWidth, $newHeight);
 
     imagecopyresampled($dst, $src, 0, 0, 0, 0, $newWidth, $newHeight, $width, $height);
+    // Redressement après réduction (moins de mémoire) ; l'original n'est pas modifié
+    $dst = orientImage($dst, exifOrientation($source), $userRotation);
     imagejpeg($dst, $dest, $quality);
 
     imagedestroy($src);

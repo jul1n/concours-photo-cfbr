@@ -137,6 +137,14 @@ try {
                         class="bg-emerald-600 text-white px-3 py-1.5 rounded font-bold hover:bg-emerald-700 shadow flex items-center text-sm">
                         <i class="fas fa-download mr-1.5"></i> Sauvegarde (ZIP)
                     </a>
+                    <a href="pdfs.php"
+                        class="bg-slate-600 text-white px-3 py-1.5 rounded font-bold hover:bg-slate-700 shadow flex items-center text-sm">
+                        <i class="fas fa-file-signature mr-1.5"></i> PDF participants
+                    </a>
+                    <a href="merge.php"
+                        class="bg-[#0A2240] text-white px-3 py-1.5 rounded font-bold hover:bg-[#1E3A5F] shadow flex items-center text-sm">
+                        <i class="fas fa-object-group mr-1.5"></i> Fusionner les doublons
+                    </a>
                     <a href="rejected.php"
                         class="bg-[#8E1B3E] text-white px-3 py-1.5 rounded font-bold hover:bg-rose-900 shadow flex items-center text-sm">
                         <i class="fas fa-trash-alt mr-1.5"></i> Exclus
