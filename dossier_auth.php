@@ -2,14 +2,22 @@
 // dossier_auth.php
 require_once __DIR__ . '/core/auth.php'; // app_config() + session
 require_once __DIR__ . '/core/db.php';
+require_once __DIR__ . '/core/ratelimit.php';
 require_once __DIR__ . '/includes/analytics.php';
 
 $message_sent = false;
 $email_requested = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email = filter_input(INPUT_POST, 'email', FILTER_SANITIZE_EMAIL);
+    $email = filter_var(trim($_POST['email'] ?? ''), FILTER_VALIDATE_EMAIL) ?: '';
     $email_requested = $email;
+
+    // Limite IP + e-mail. Quand elle est atteinte, on affiche la même page de confirmation
+    // sans rien envoyer (ni statut différent) : pas de saturation de boîtes, pas d'énumération.
+    $limited = rate_limit_exceeded($pdo, [
+        ['dossier_ip', client_ip(), 5, 900],
+        ['dossier_mail', $email !== '' ? $email : client_ip(), 3, 3600],
+    ]);
 
     // Check if participant exists
     $stmt = $pdo->prepare("SELECT firstname, validation_token FROM participants WHERE email = ? AND is_verified = 1
@@ -17,7 +25,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $stmt->execute([$email]);
     $participant = $stmt->fetch(PDO::FETCH_ASSOC);
 
-    if ($participant) {
+    if (!$limited && $email !== '' && $participant) {
         $token = $participant['validation_token'];
         $dossierLink = rtrim(app_config()['base_url'], '/') . "/dossier.php?token=" . urlencode($token);
 
@@ -81,14 +89,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <p class="text-[10px] text-gray-400 uppercase tracking-widest font-bold">Vérifiez vos spams si besoin</p>
         </div>
 
-        <?php if ($participant && $_SERVER['HTTP_HOST'] === 'localhost:8000'): ?>
-            <div class="mt-8 p-4 bg-amber-50 rounded-lg text-left text-[10px] border border-amber-200 break-all font-mono">
-                <strong class="text-amber-800">DEBUG (Localhost) :</strong><br>
-                <a href="<?= $dossierLink ?>" class="text-blue-600 underline">
-                    <?= $dossierLink ?>
-                </a>
-            </div>
-        <?php endif; ?>
     </div>
 </body>
 

@@ -2,14 +2,24 @@
 // jury_process_login.php
 require_once __DIR__ . '/../core/auth.php'; // fournit app_config() + démarre la session
 require __DIR__ . '/../core/db.php';
+require_once __DIR__ . '/../core/ratelimit.php';
 
+$juryLimited = false;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email = filter_input(INPUT_POST, 'email', FILTER_SANITIZE_EMAIL);
+    $juryLimited = rate_limit_exceeded($pdo, [
+        ['jury_ip', client_ip(), 5, 900],
+        ['jury_mail', trim($_POST['email'] ?? '') ?: client_ip(), 3, 900],
+    ]);
+}
+
+// Quand la limite est atteinte : même page de réponse, aucun traitement (ni log, ni jeton, ni mail).
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$juryLimited) {
+    $email = filter_var(trim($_POST['email'] ?? ''), FILTER_VALIDATE_EMAIL) ?: '';
     $ip = $_SERVER['REMOTE_ADDR'];
     $timestamp = date('Y-m-d H:i:s');
 
     // 1. Log the solicitation to CSV
-    $logFile = __DIR__ . '/data/login_requests.csv';
+    $logFile = jury_log_file();
     $logEntry = [$timestamp, $ip, $email];
 
     if (!file_exists($logFile)) {
@@ -105,15 +115,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             instants.</p>
         <a href="../index.php" class="text-[#FF9900] font-bold hover:underline">Retour à l'accueil</a>
 
-        <?php if ($jury && $_SERVER['HTTP_HOST'] === 'localhost:8000'): ?>
-            <!-- DEBUG ONLY: Show link locally because creating mail server is hard -->
-            <div class="mt-8 p-4 bg-yellow-100 text-left text-xs break-all">
-                <strong>DEBUG (Localhost only):</strong><br>
-                <a href="<?php echo $loginLink; ?>">
-                    <?php echo $loginLink; ?>
-                </a>
-            </div>
-        <?php endif; ?>
     </div>
 </body>
 

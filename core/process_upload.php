@@ -7,6 +7,7 @@ ini_set('memory_limit', '512M');
 
 require_once __DIR__ . '/auth.php'; // app_config()
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/ratelimit.php';
 
 // Chemins
 $uploadDirOriginal = __DIR__ . '/../photos/originals/';
@@ -48,12 +49,22 @@ ensureProtectedDir($uploadDirThumb, 'nophp');
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
-    $firstname = htmlspecialchars($_POST['firstname']);
-    $lastname = htmlspecialchars($_POST['lastname']);
+    // Anti-abus (saturation disque/CPU, envoi massif de mails de validation)
+    if (rate_limit_exceeded($pdo, [['upload_ip', client_ip(), 10, 3600]])) {
+        rate_limit_block('Trop de dépôts depuis cette adresse. Merci de réessayer dans une heure.', 3600);
+    }
+    $firstname = htmlspecialchars(trim($_POST['firstname'] ?? ''));
+    $lastname = htmlspecialchars(trim($_POST['lastname'] ?? ''));
     // Fallback if needed but we should now always have separate fields
     $fullname = $firstname . ' ' . $lastname;
 
-    $email = htmlspecialchars($_POST['email']);
+    $email = filter_var(trim($_POST['email'] ?? ''), FILTER_VALIDATE_EMAIL);
+    if ($email === false) {
+        die("Erreur : adresse e-mail invalide.");
+    }
+    if (rate_limit_exceeded($pdo, [['upload_mail', $email, 3, 86400]])) {
+        rate_limit_block('Trop de dépôts avec cette adresse e-mail. Merci de réessayer demain.', 86400);
+    }
     // Adresse : rue + code postal + ville (+ pays) regroupés dans la colonne address existante
     $street = trim((string) ($_POST['address'] ?? ''));
     $postalCode = trim((string) ($_POST['postal_code'] ?? ''));
@@ -149,7 +160,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             // Validation Taille (Backend)
             if ($fileSize > 25 * 1024 * 1024) {
-                die("Erreur : Le fichier $originalName dépasse la limite de 25 Mo.");
+                die("Erreur : Le fichier " . htmlspecialchars($originalName) . " dépasse la limite de 25 Mo.");
             }
 
             // Validation Image + type réel (ne pas se fier à l'extension fournie)
@@ -176,6 +187,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             // Détection Upscale (Ratio Poids/Pixels)
             $pixelCount = $width * $height;
+            if ($pixelCount > 100000000) { // > 100 Mpx : refus (décompression bomb / DoS mémoire GD)
+                continue;
+            }
             $ratio = ($pixelCount > 0) ? $fileSize / $pixelCount : 0;
 
             // Seuil arbitraire : Si < 0.15 octet/pixel pour une image "Haute Def" (>10MP), c'est louche

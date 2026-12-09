@@ -7,7 +7,13 @@
  * de candidature (fusion, etc.) et depuis la page de sauvegarde admin.
  */
 
-const BACKUP_DIR = __DIR__ . '/../data/backups/';
+require_once __DIR__ . '/paths.php';
+
+/** Dossier des instantanés : suit 'data_dir' (core/config.php) quand il est défini. */
+function backup_dir(): string
+{
+    return data_dir() . '/backups/';
+}
 
 /**
  * Crée une copie cohérente de data/concours.db et retourne son chemin,
@@ -15,22 +21,23 @@ const BACKUP_DIR = __DIR__ . '/../data/backups/';
  */
 function db_snapshot(PDO $pdo, string $label = 'manuel'): ?string
 {
-    if (!is_dir(BACKUP_DIR) && !@mkdir(BACKUP_DIR, 0755, true)) {
-        error_log('[backup] impossible de créer ' . BACKUP_DIR);
+    if (!is_dir(backup_dir()) && !@mkdir(backup_dir(), 0755, true)) {
+        error_log('[backup] impossible de créer ' . backup_dir());
         return null;
     }
-    $ht = BACKUP_DIR . '.htaccess';
+    $ht = backup_dir() . '.htaccess';
     if (!is_file($ht)) {
         @file_put_contents($ht, "Require all denied\n");
     }
 
     $label = preg_replace('/[^a-z0-9_-]+/i', '_', $label) ?: 'manuel';
-    $dest = BACKUP_DIR . 'concours_' . date('Y-m-d_His') . '_' . $label . '.db';
+    $dest = backup_dir() . 'concours_' . date('Y-m-d_His') . '_' . $label . '.db';
 
     // 1. VACUUM INTO : copie transactionnelle et compacte (SQLite >= 3.27)
     try {
         $pdo->exec('VACUUM INTO ' . $pdo->quote($dest));
         if (is_file($dest) && filesize($dest) > 0) {
+            @chmod($dest, 0600); // l'hébergeur peut ignorer .htaccess
             return $dest;
         }
     } catch (Exception $e) {
@@ -43,8 +50,9 @@ function db_snapshot(PDO $pdo, string $label = 'manuel'): ?string
     } catch (Exception $e) {
         error_log('[backup] checkpoint: ' . $e->getMessage());
     }
-    $src = __DIR__ . '/../data/concours.db';
+    $src = db_file();
     if (is_file($src) && @copy($src, $dest)) {
+        @chmod($dest, 0600);
         return $dest;
     }
     return null;
@@ -53,7 +61,7 @@ function db_snapshot(PDO $pdo, string $label = 'manuel'): ?string
 /** Liste des instantanés serveur, du plus récent au plus ancien. */
 function db_snapshots(): array
 {
-    $files = glob(BACKUP_DIR . 'concours_*.db') ?: [];
+    $files = glob(backup_dir() . 'concours_*.db') ?: [];
     usort($files, function ($a, $b) {
         return filemtime($b) <=> filemtime($a);
     });
